@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>AutoSyncro - Estatísticas</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    canvas { margin-bottom: 40px; }
+  </style>
+</head>
+<body>
+  <h1>📊 Estatísticas Técnicas</h1>
+  <a href="index.html">← Voltar para sincronismo</a>
+
+  <h2>Distribuição de Motores por Marca</h2>
+  <canvas id="graficoMarca" width="600" height="300"></canvas>
+
+  <h2>Evolução de Motores por Ano</h2>
+  <canvas id="graficoAno" width="600" height="300"></canvas>
+
+  <script>
+    const API = 'http://localhost:3000/motores';
+
+    async function gerarGraficoPorMarca() {
+      const res = await fetch(`${API}/todos`);
+      const motores = await res.json();
+      const contagem = {};
+      motores.forEach(m => contagem[m.marca] = (contagem[m.marca] || 0) + 1);
+      const marcas = Object.keys(contagem);
+      const valores = Object.values(contagem);
+
+      new Chart(document.getElementById('graficoMarca'), {
+        type: 'bar',
+        data: {
+          labels: marcas,
+          datasets: [{
+            label: 'Motores por Marca',
+            data: valores,
+            backgroundColor: 'rgba(54, 162, 235, 0.6)'
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Distribuição de Motores por Marca' }
+          }
+        }
+      });
+    }
+
+    async function gerarGraficoPorAno() {
+      const res = await fetch(`${API}/todos`);
+      const motores = await res.json();
+      const contagem = {};
+      motores.forEach(m => contagem[m.ano] = (contagem[m.ano] || 0) + 1);
+      const anos = Object.keys(contagem).sort();
+      const valores = anos.map(ano => contagem[ano]);
+
+      new Chart(document.getElementById('graficoAno'), {
+        type: 'line',
+        data: {
+          labels: anos,
+          datasets: [{
+            label: 'Motores por Ano',
+            data: valores,
+            borderColor: 'rgba(255, 99, 132, 0.8)',
+            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: { display: true, text: 'Evolução de Motores por Ano' }
+          },
+          scales: {
+            y: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    gerarGraficoPorMarca();
+    gerarGraficoPorAno();
+  </script>
+</body>
+</html>

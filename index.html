@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>AutoSyncro - Cadastro de Motores</title>
+
+
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+    img { max-width: 100px; }
+    input, button { margin: 5px; padding: 5px; }
+    #formCadastro { display: none; }
+  </style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>AutoSyncro - Cadastro de Motores</h1>
+<a href="graficos.html" class="botao">📊 Ver estatísticas</a>
+
+  <!-- Login -->
+  <h2>Login do Administrador</h2>
+  <form id="formLogin">
+    <input name="usuario" placeholder="Usuário" required>
+    <input name="senha" type="password" placeholder="Senha" required>
+    <button type="submit">Entrar</button>
+  </form>
+  <p id="statusLogin"></p>
+<input type="file" id="inputImagem">
+
+  <!-- Cadastro -->
+<input type="file" id="inputImagem">
+    <input name="marca" placeholder="Marca" required>
+    <input name="modelo" placeholder="Modelo" required>
+    <input name="ano" type="number" placeholder="Ano" required>
+    <input name="tipo_motor" placeholder="Motor" required>
+    <input name="cilindrada_cm3" type="number" placeholder="Cilindrada" required>
+    <input name="ciclo" placeholder="Ciclo" required>
+    <input name="sincronismo" placeholder="Sincronismo" required>
+    <input name="posição_marcação" placeholder="Marcação" required>
+    <input name="torque_aperto" type="number" step="0.1" placeholder="Torque" required>
+    <input name="ferramentas_necessarias" placeholder="Ferramentas" required>
+    <input type="file" id="inputImagem">
+    <input name="observacoes" placeholder="Observações">
+    <input name="pecas" placeholder="Peças necessárias (separadas por vírgula)">
+    <button type="submit" id="btnCadastrar">Cadastrar</button>
+  </form>
+
+  <!-- Filtro -->
+  <h2>Filtrar Motores</h2>
+  <form id="formFiltro">
+    <input name="marca" placeholder="Marca">
+    <input name="modelo" placeholder="Modelo">
+    <input name="ano" type="number" placeholder="Ano">
+    <button type="submit">Buscar</button>
+  </form>
+
+  <!-- Exportação -->
+  <button id="btnExportar">Exportar CSV</button>
+  <button id="btnExportarPDF">Exportar PDF</button>
+
+  <!-- Tabela -->
+  <table id="tabelaMotores">
+    <thead>
+      <tr>
+        <th>Marca</th><th>Modelo</th><th>Ano</th><th>Motor</th><th>Cilindrada</th>
+        <th>Ciclo</th><th>Sincronismo</th><th>Marcação</th><th>Torque</th>
+        <th>Ferramentas</th><th>Imagem</th><th>Observações</th><th>Ações</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<h2>Distribuição de Motores por Marca</h2>
+<canvas id="graficoMarca" width="600" height="300"></canvas>
+
+
+
+  <script>
+    const API = 'http://localhost:3000/motores';
+    let logado = false;
+
+    // Login
+    document.getElementById('formLogin').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const usuario = e.target.usuario.value;
+      const senha = e.target.senha.value;
+
+      if (usuario === 'admin' && senha === '1234') {
+        logado = true;
+        document.getElementById('statusLogin').textContent = 'Login realizado com sucesso!';
+        document.getElementById('formCadastro').style.display = 'block';
+        carregarMotores();
+      } else {
+        document.getElementById('statusLogin').textContent = 'Usuário ou senha inválidos.';
+      }
+    });
+
+    // Carregar motores
+    async function carregarMotores() {
+      const res = await fetch(`${API}/todos`);
+      const motores = await res.json();
+      const tbody = document.querySelector('#tabelaMotores tbody');
+      tbody.innerHTML = '';
+
+      motores.forEach(motor => {
+        const linha = document.createElement('tr');
+        linha.innerHTML = `
+          <td>${motor.marca}</td>
+          <td>${motor.modelo}</td>
+          <td>${motor.ano}</td>
+          <td>${motor.tipo_motor}</td>
+          <td>${motor.cilindrada_cm3}</td>
+          <td>${motor.ciclo}</td>
+          <td>${motor.sincronismo}</td>
+          <td>${motor.posição_marcação}</td>
+          <td>${motor.torque_aperto}</td>
+          <td>${motor.ferramentas_necessarias}</td>
+          <td>
+            ${motor.imagem_url
+              ? `<a href="${motor.imagem_url}" target="_blank"><img src="${motor.imagem_url}" alt="Imagem do motor"></a>`
+              : 'Sem imagem'}
+          </td>
+          <td>${motor.observacoes}</td>
+          <td>
+            ${logado ? `
+              <button class="btnEditar" data-id="${motor.id}">Editar</button>
+              <button class="btnExcluir" data-id="${motor.id}">Excluir</button>
+            ` : ''}
+          </td>
+        `;
+        tbody.appendChild(linha);
+      });
+    }
+
+    // Cadastro ou atualização
+    document.getElementById('formCadastro').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const dados = Object.fromEntries(new FormData(form));
+      if (dados.pecas) {
+      dados.pecas = dados.pecas.split(',').map(p => p.trim()).join(',');
+      }
+
+      const id = document.getElementById('btnCadastrar').dataset.id;
+      const url = id ? `${API}/${id}` : API;
+      const method = id ? 'PUT' : 'POST';
+
+      await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dados)
+      });
+
+      form.reset();
+      document.getElementById('btnCadastrar').textContent = 'Cadastrar';
+      delete document.getElementById('btnCadastrar').dataset.id;
+      carregarMotores();
+    });
+document.getElementById('formCadastro').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const dados = Object.fromEntries(new FormData(form));
+
+  // Upload da imagem
+  const imagemInput = document.getElementById('inputImagem');
+  if (imagemInput.files.length > 0) {
+    const formData = new FormData();
+    formData.append('imagem', imagemInput.files[0]);
+
+    const resUpload = await fetch('http://localhost:3000/upload', {
+      method: 'POST',
+      body: formData
+    });
+
+    const resultado = await resUpload.json();
+    dados.imagem_url = resultado.url;
+  }
+
+  const id = document.getElementById('btnCadastrar').dataset.id;
+  const url = id ? `${API}/${id}` : API;
+  const method = id ? 'PUT' : 'POST';
+
+  await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados)
+  });
+
+  form.reset();
+  imagemInput.value = '';
+  document.getElementById('btnCadastrar').textContent = 'Cadastrar';
+  delete document.getElementById('btnCadastrar').dataset.id;
+  carregarMotores();
+});
+
+
+    // Filtro
+    document.getElementById('formFiltro').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const marca = form.marca.value.trim();
+      const modelo = form.modelo.value.trim();
+      const ano = form.ano.value.trim();
+
+      const url = `${API}?marca=${encodeURIComponent(marca)}&modelo=${encodeURIComponent(modelo)}&ano=${encodeURIComponent(ano)}`;
+      const res = await fetch(url);
+      const motores = await res.json();
+
+      const tbody = document.querySelector('#tabelaMotores tbody');
+      tbody.innerHTML = '';
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const app = express();
+
+// Pasta onde as imagens serão salvas
+const storage = multer.diskStorage({
+  destination: 'uploads/',
+  filename: (req, file, cb) => {
+    cb(null, Date.now() + path.extname(file.originalname));
+  }
+});
+
+const upload = multer({ storage });
+
+app.use('/uploads', express.static('uploads'));
+
+// Rota de upload
+app.post('/upload', upload.single('imagem'), (req, res) => {
+  const url = `http://localhost:3000/uploads/${req.file.filename}`;
+  res.json({ url });
+});
+
+
+      motores.forEach(motor => {
+        const linha = document.createElement('tr');
+        linha.innerHTML = `
+          <td>${motor.marca}</td>
+          <td>${motor.modelo}</td>
+          <td>${motor.ano}</td>
+          <td>${motor.tipo_motor}</td>
+          <td>${motor.cilindrada_cm3}</td>
+          <td>${motor.ciclo}</td>
+          <td>${motor.sincronismo}</td>
+          <td>${motor.posição_marcação}</td>
+          <td>${motor.torque_aperto}</td>
+          <td>${motor.ferramentas_necessarias}</td>
+          <td>
+            ${motor.imagem_url
+              ? `<a href="${motor.imagem_url}" target="_blank"><img src="${motor.imagem_url}" alt="Imagem do motor"></a>`
+              : 'Sem imagem'}
+          </td>
+          <td>${motor.observacoes}</td>
+          <td>
+            ${logado ? `
+              <button class="btnEditar" data-id="${motor.id}">Editar</button>
+              <button class="btnExcluir" data-id="${motor.id}">Excluir</button>
+            ` : ''}
+          </td>
+        `;
+        tbody.appendChild(linha);
+      });
+    });
+
+    // Excluir
+    document.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('btnExcluir')) {
+        const id = e.target.dataset.id;
+        if (confirm('Tem certeza que deseja excluir este motor?')) {
+          await fetch(`${API}/${id}`, { method: 'DELETE' });
+          carregarMotores();
+        }
+      }
+    });
+
+    // Editar
+    document.addEventListener('click', async (e) => {
+      if (e.target.classList.contains('btnEditar')) {
+        const id = e.target.dataset.id;
+        const res = await fetch(`${API}/${id}`);
+        const motor = await res.json();
+
+        for (const campo in motor) {
+          const input = document.querySelector(`[name="${campo}"]`);
+          if (input) input.value = motor[campo];
+        }
+
+async function gerarGraficoPorMarca() {
+  const res = await fetch(`${API}/todos`);
+  const motores = await res.json();
+
+  const contagem = {};
+  motores.forEach(m => {
+    contagem[m.marca] = (contagem[m.marca] || 0) + 1;
+  });
+
+  const marcas = Object.keys(contagem);
+  const valores = Object.values(contagem);
+
+  new Chart(document.getElementById('graficoMarca'), {
+    type: 'bar',
+    data: {
+      labels: marcas,
+      datasets: [{
+        label: 'Motores por Marca',
+        data: valores,
+        backgroundColor: 'rgba(54, 162, 235, 0.6)'
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        title: { display: true, text: 'Distribuição de Motores por Marca' }
+      }
+    }
+  });
+}
